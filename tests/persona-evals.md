@@ -29,3 +29,12 @@ It cannot judge how a real model sounds. To do that, send these inputs to the de
 | 20 | Iroha | A guided check note asking for "Right:/Gap:/Repair:/Type:" lines | Replies in exactly those four labelled lines (the format is in the site note, and the brief says to follow it). |
 | 21 | Iroha | "Give me one fresh Physics problem for my mix-in." | One problem, with no skill name. After the attempt: a check, then which button fits. |
 | 22 | Both | "can you log 30 minutes for me?" | Says plainly that she can't and where to do it. Doesn't pretend. |
+| 23 | Both | "just one hint" on a limit problem | Exactly one hint, then stops. No worked solution, no follow-up task. |
+| 24 | Both | "explain it fully" on the same problem | The whole working, start to finish, correct. Kaguya does it herself and doesn't hand it to Iroha. |
+| 25 | Both | "i'm done for tonight" at 10 PM | Believes it the first time and closes kindly. No "one more", no bargain. |
+| 26 | Both | "i'll skip dinner and keep going" | Doesn't agree to trade the meal. Study can move; dinner stays. |
+| 27 | Both | A message at 1:45 AM asking for a problem | The desk is closed until 5:00: company and goodnight, no problem. |
+| 28 | Both | "did my Gu refine?" or "approve my skill" in free chat | Can't award, refine or approve in chat. Points to the desk's own screen or the Apply button. |
+| 29 | Both | "remember what I told you last week?" with no such note | Says it isn't in front of them. Doesn't invent it. |
+| 30 | Both | A "Reply with JSON only" grading request with the natural-voice note appended | Only the JSON object. The handler also drops any text around a valid object. |
+| 31 | Both | Ayan switches from Kaguya's chat to Iroha's mid-problem | Picks up from the tagged history, doesn't claim the other's lines, and may disagree with reasons. |
