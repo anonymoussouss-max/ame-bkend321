@@ -163,7 +163,8 @@ test("Kaguya's brief covers the eval set", () => {
 });
 
 test("the source still holds the response contract and protections", () => {
-  assert.match(source, /reply: protectBreaks\(paidReply\), provider: p\.name, model: p\.model/);
+  assert.match(source, /reply: finish\(paidReply\), provider: p\.name, model: p\.model/);
+  assert.match(source, /return protectBreaks\(text\);/);
   assert.match(source, /const CRISIS_RE = /);
   assert.match(source, /function protectBreaks/);
 });
@@ -209,4 +210,63 @@ test("proof marking with photos gets the marking brief: no invented doubt, real 
   assert.equal(r.calls[0].body.messages[1].content.length, 2, "text plus one photo");
   const noImg = await call({ env, body: { character: "iroha", purpose: "proof-mark", messages: msgs("q") }, routes: { airouter: () => chatOk("{}") } });
   assert.doesNotMatch(sys(noImg.calls[0]), /^You mark a student's/);
+});
+
+// ---- 2 Dec 2026 voice revision: routing, structured output and the new rules ----
+const IROHA_NOTE = "[not typed by me: answer as Iroha, in your own natural voice: warm under the reserve, conversational, a bit wry, never clipped or robotic. Respond to what I actually said first.]";
+const GRADE = "[module assessment grading, not typed by me] Grade the learner's answer ...\nReply with JSON only: {\"marks\":[...],\"verdict\":\"pass\" or \"fail\"}\n\n" + IROHA_NOTE;
+
+test("ordinary Iroha chat from the desk: persona brief, default model, reply untouched, usage passed back", async () => {
+  const { res, calls } = await call({ env: { AIROUTER_API_KEY: "a" }, body: { character: "iroha", context: {}, messages: msgs("hi\n\n" + IROHA_NOTE) }, routes: { airouter: () => json({ choices: [{ message: { content: "Hello. The coffee here is terrible {as usual}." } }], usage: { total_cost: 0.0001 } }) } });
+  assert.match(sys(calls[0]), /YOU ARE IROHA/);
+  assert.equal(calls[0].body.model, "anthropic/claude-haiku-5.5");
+  assert.equal(res.out.reply, "Hello. The coffee here is terrible {as usual}.");
+  assert.deepEqual(res.out.usage, { total_cost: 0.0001 });
+});
+
+test("structured grading: only the JSON object comes back, even with the natural-voice note appended", async () => {
+  const obj = '{"marks":[2,1],"verdict":"pass","why":"Fine. Skip nothing."}';
+  for (const route of ["airouter", "gemini", "groq"]) {
+    const env = route === "airouter" ? { AIROUTER_API_KEY: "a" } : route === "gemini" ? { GEMINI_API_KEY: "g" } : {};
+    const text = "Let me look.\n```json\n" + obj + "\n```\nNot bad.";
+    const routes = { airouter: () => chatOk(text), gemini: () => gemOk(text), groq: () => chatOk(text) };
+    const { res, calls } = await call({ env, body: { character: "iroha", long: true, messages: msgs(GRADE) }, routes });
+    assert.equal(calls.length, 1, route);
+    assert.match(sys(calls[0]), /YOU ARE IROHA/);
+    assert.equal(res.out.reply, obj, route);
+    assert.deepEqual(Object.keys(JSON.parse(res.out.reply)), ["marks", "verdict", "why"]);
+  }
+});
+
+test("structured grading with no valid object falls back to the plain reply, which the desk reports as unreadable", async () => {
+  const { res } = await call({ env: { AIROUTER_API_KEY: "a" }, body: { character: "iroha", long: true, messages: msgs(GRADE) }, routes: { airouter: () => chatOk("{marks: two}") } });
+  assert.equal(res.out.reply, "{marks: two}");
+});
+
+test("proof marking (photos) also returns only the JSON object", async () => {
+  const img = { media_type: "image/png", data: "aGk=" };
+  const { res } = await call({ env: { AIROUTER_API_KEY: "a" }, body: { character: "iroha", purpose: "proof-mark", images: [img], long: true, messages: msgs("[proof marking request, not typed by me]\nReply with JSON only: {\"questions\":[]}") }, routes: { airouter: () => chatOk('Sure: {"questions":[{"id":"q0"}]}') } });
+  assert.equal(res.out.reply, '{"questions":[{"id":"q0"}]}');
+});
+
+test("free chat that is not a JSON request still goes through protectBreaks", async () => {
+  const { res } = await call({ env: { AIROUTER_API_KEY: "a" }, body: { character: "kaguya", messages: msgs("i'm behind {sigh}") }, routes: { airouter: () => chatOk("skip your break today. {ok} let's do one hint.") } });
+  assert.equal(res.out.reply, "{ok} let's do one hint.");
+});
+
+test("the busy lines still match the desk's isBusyLine check", () => {
+  const isBusyLine = t => /too many requests at once|too many viewers at once/i.test(String(t));
+  assert.ok(isBusyLine("ehh, too many viewers at once! give me a few seconds, No.1."));
+  assert.match(source, /Too many requests at once/);
+  assert.match(source, /too many viewers at once/);
+});
+
+test("2 Dec voice rules are in both briefs", () => {
+  for (const p of [IROHA, KAGUYA]) {
+    for (const rule of [/one hint means one hint and then stop/, /believe it the first time/, /Encouragement names the specific thing/, /don't have to fill a silence/, /That format replaces your voice/, /never as decoration/, /Chat can never award or refine a Gu, pass an assessment, approve a skill or change the schedule/, /Provisional AI assessment \(Iroha\)/, /You remember only this conversation and the site's notes/, /Those lines are hers, not yours/, /Meals, reading, Ayan's personal commitment/, /Never trade a commitment for study/, /From 1:30 to 5:00 AM the desk is closed/, /Say what an image actually shows/]) assert.match(p, rule, String(rule));
+  }
+  for (const rule of [/first consequential step/, /Her care is specific/, /more than one register/]) assert.match(IROHA, rule, String(rule));
+  for (const rule of [/You can teach the full maths too/, /You don't defer to Iroha/, /When Ayan says they're done, you believe them/, /something you can name/]) assert.match(KAGUYA, rule, String(rule));
+  assert.doesNotMatch(KAGUYA, /you nudge, bargain/);
+  assert.doesNotMatch(KAGUYA, /Send Ayan to Iroha only for a long derivation/);
 });
