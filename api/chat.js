@@ -137,6 +137,11 @@ const PROOF_READ = "You transcribe photos of a student's handwritten solution wo
 
 const PROOF_MARK = "You mark a student's closed-book proof from photos of their handwritten working and a transcription of those photos. Grade what the student actually wrote. Check the transcription against the photos. Never invent doubt about writing that is clear in the photo: a clearly written wrong digit is the student's slip, not a misreading. Where a photo and the transcription differ at a specific sign, digit, exponent, subscript or diagram, or the photo can't settle what was written, name the exact spot, what the transcription says and what the photo shows, and treat it as possibly changing the verdict rather than guessing. Follow the requested output format exactly. No persona, greeting or commentary outside it.";
 
+// The Planner: an independent planner for both study desks, with no character. It gets a short brief from one desk
+// (that desk's own data plus what the other person shares) and answers with the choices only, as one JSON object.
+// The desk's own scheduler turns those choices into clock times, so sleep, meals and the day's study allowance stay as they are.
+const PLANNER = "You are the Planner for two study desks: Ayan's (JEE Physics, Chemistry and Maths) and Claire's (BA, Psychology and English). You are not Kaguya or Iroha and you have no character. Each request is about one desk and holds that desk's manual, its brief and the choices you may make. Use only what the request gives you. Choose what serves the person's own goals over the coming weeks, not only today: deadlines first, then the subject furthest behind its share or the forecast, then steady progress. Never choose more study than the brief allows, and never move sleep, meals, wind-down or fixed commitments. Do not mention health, mood or medication. Write the reason as one plain sentence of at most 160 characters, addressed to the person, with no pronouns for Claire. Reply with JSON only, matching the schema in the request.";
+
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
@@ -150,6 +155,7 @@ export default async function handler(req, res) {
   try {
     const { messages, character } = req.body || {};
     const who = character === "iroha" ? "iroha" : "kaguya";
+    const planner = req.body.purpose === "plan";
     if (!Array.isArray(messages)) return res.status(400).json({ error: "No messages received" });
 
     const apiKey = process.env.OPENAI_API_KEY;
@@ -164,7 +170,7 @@ export default async function handler(req, res) {
       .filter(m => m.content.trim());
 
     // the words typed, without the notes the page adds after them
-    if (CRISIS_RE.test(String(history[history.length - 1]?.content ?? "").split("\n\n[")[0])) crisisLine = CRISIS_LINES[who];
+    if (!planner && CRISIS_RE.test(String(history[history.length - 1]?.content ?? "").split("\n\n[")[0])) crisisLine = CRISIS_LINES[who];
 
     // Iroha's screen watch sends one screenshot. It needs a Groq model that accepts images:
     // set GROQ_VISION_MODEL in Vercel to one listed as vision-capable at console.groq.com/docs/vision.
@@ -186,7 +192,7 @@ export default async function handler(req, res) {
     const bulk = !!((req.body.bulk || proofRead) && hasImage);
     // Photo-proof marking: the photos come with the transcription so the grader can check one against the other.
     const proofMark = req.body.purpose === "proof-mark" && hasImage;
-    const SYSTEM = proofRead ? PROOF_READ : proofMark ? PROOF_MARK : bulk ? "You transcribe pages of a student's own handwritten or printed lecture notes into concise plain text. Follow the user's format exactly. No commentary." : PERSONAS[who];
+    const SYSTEM = planner ? PLANNER : proofRead ? PROOF_READ : proofMark ? PROOF_MARK : bulk ? "You transcribe pages of a student's own handwritten or printed lecture notes into concise plain text. Follow the user's format exactly. No commentary." : PERSONAS[who];
     const callGroq = () => fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Authorization": `Bearer ${apiKey}` },
@@ -194,7 +200,7 @@ export default async function handler(req, res) {
         // set GROQ_MODEL in Vercel to try another model without changing this file
         model: hasImage ? process.env.GROQ_VISION_MODEL : process.env.GROQ_MODEL || MODEL,
         messages: [{ role: "system", content: "/no_think\n" + SYSTEM }, ...history],
-        temperature: who === "iroha" ? 0.85 : 0.9,
+        temperature: planner ? 0.3 : who === "iroha" ? 0.85 : 0.9,
         // question sets and letters ask for more room with long: true
         max_completion_tokens: req.body.long ? 3500 : who === "iroha" ? 1000 : 700
       })
@@ -231,10 +237,10 @@ export default async function handler(req, res) {
     // so Groq still has time to answer before the page gives up.
     // 9 seconds leaves room for Groq and a cold start before the page's 15 second limit.
     // several note pages take longer to read than one screenshot
-    const deadline = handlerStart + (req.body.long ? 45000 : bulk ? 22000 : hasImage ? 24000 : 9000);
+    const deadline = handlerStart + (planner ? 20000 : req.body.long ? 45000 : bulk ? 22000 : hasImage ? 24000 : 9000);
     const paid = [
       { name: "MaxonForge", key: process.env.MAXONFORGE_API_KEY, url: "https://www.maxonforge.com/v1/chat/completions", model: process.env.MAXONFORGE_MODEL || MAXONFORGE_MODEL },
-      { name: "AIRouter", key: process.env.AIROUTER_API_KEY, url: "https://api.airouter.in/v1/chat/completions", model: (!bulk && who === "iroha" && process.env.AIROUTER_MODEL_IROHA) || process.env.AIROUTER_MODEL || AIROUTER_MODEL }
+      { name: "AIRouter", key: process.env.AIROUTER_API_KEY, url: "https://api.airouter.in/v1/chat/completions", model: (planner && process.env.AIROUTER_MODEL_PLANNER) || (!planner && !bulk && who === "iroha" && process.env.AIROUTER_MODEL_IROHA) || process.env.AIROUTER_MODEL || AIROUTER_MODEL }
     ];
     for (const p of paid) {
       const left = deadline - Date.now();
@@ -250,9 +256,9 @@ export default async function handler(req, res) {
           body: JSON.stringify({
             model: p.model,
             messages: [{ role: "system", content: SYSTEM }, ...history],
-            temperature: who === "iroha" ? 0.85 : 0.9,
+            temperature: planner ? 0.3 : who === "iroha" ? 0.85 : 0.9,
             // reasoning models think before answering and the thinking counts toward this cap; you only pay for what's used
-            max_tokens: req.body.long ? 6000 : who === "iroha" ? 3000 : 2500
+            max_tokens: planner ? 3000 : req.body.long ? 6000 : who === "iroha" ? 3000 : 2500
           })
         }).finally(() => clearTimeout(timer));
         if (paidRes.ok) {
@@ -290,7 +296,7 @@ export default async function handler(req, res) {
             systemInstruction: { parts: [{ text: SYSTEM }] },
             contents,
             generationConfig: {
-              temperature: who === "iroha" ? 0.85 : 0.9,
+              temperature: planner ? 0.3 : who === "iroha" ? 0.85 : 0.9,
               thinkingConfig: { thinkingLevel: "low" },
               // its thinking counts against this limit, so it gets extra room
               maxOutputTokens: (req.body.long ? 3500 : who === "iroha" ? 1000 : 700) + 2000

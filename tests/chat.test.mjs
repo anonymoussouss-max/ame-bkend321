@@ -9,7 +9,7 @@ const SRC = process.env.CHAT_SRC || new URL("../api/chat.js", import.meta.url).h
 const { default: handler } = await import(SRC);
 const source = readFileSync(new URL(SRC), "utf8");
 
-const KEYS = ["OPENAI_API_KEY", "MAXONFORGE_API_KEY", "MAXONFORGE_MODEL", "AIROUTER_API_KEY", "AIROUTER_MODEL", "AIROUTER_MODEL_IROHA", "GEMINI_API_KEY", "GEMINI_MODEL", "GROQ_MODEL", "GROQ_VISION_MODEL"];
+const KEYS = ["OPENAI_API_KEY", "MAXONFORGE_API_KEY", "MAXONFORGE_MODEL", "AIROUTER_API_KEY", "AIROUTER_MODEL", "AIROUTER_MODEL_IROHA", "AIROUTER_MODEL_PLANNER", "GEMINI_API_KEY", "GEMINI_MODEL", "GROQ_MODEL", "GROQ_VISION_MODEL"];
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
 const chatOk = text => json({ choices: [{ message: { content: text }, finish_reason: "stop" }] });
 const gemOk = text => json({ candidates: [{ content: { parts: [{ text: "thinking", thought: true }, { text }] } }] });
@@ -269,4 +269,16 @@ test("2 Dec voice rules are in both briefs", () => {
   for (const rule of [/You can teach the full maths too/, /You don't defer to Iroha/, /When Ayan says they're done, you believe them/, /something you can name/]) assert.match(KAGUYA, rule, String(rule));
   assert.doesNotMatch(KAGUYA, /you nudge, bargain/);
   assert.doesNotMatch(KAGUYA, /Send Ayan to Iroha only for a long derivation/);
+});
+
+test("the Planner: its own brief, its own model, JSON only, no crisis line", async () => {
+  const body = { purpose: "plan", character: "iroha", messages: msgs("Brief: a task called 'want to die of boredom' essay.\nReply with JSON only.") };
+  const { res, calls } = await call({ env: { AIROUTER_API_KEY: "a", AIROUTER_MODEL_IROHA: "iroha-model", AIROUTER_MODEL_PLANNER: "planner-model" }, body, routes: { airouter: () => chatOk('Sure: {"order":["a"],"reason":"Due first."}') } });
+  assert.equal(calls[0].body.model, "planner-model");
+  assert.match(sys(calls[0]), /You are the Planner/);
+  assert.doesNotMatch(sys(calls[0]), /YOU ARE IROHA/);
+  assert.equal(calls[0].body.temperature, 0.3);
+  assert.equal(res.out.reply, '{"order":["a"],"reason":"Due first."}');
+  const g = await call({ body, routes: { groq: () => json({}, 500) } });
+  assert.doesNotMatch(String(g.res.out.reply), /14416/);
 });
