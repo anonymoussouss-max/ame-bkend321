@@ -3,7 +3,7 @@
 const MODEL = "qwen/qwen3.8-27b";
 // Order: MaxonForge (only if MAXONFORGE_API_KEY is set), then AIRouter, then Gemini, then Groq. AIRouter is used when AIROUTER_API_KEY is set in Vercel. Set AIROUTER_MODEL there to pick another model,
 // or AIROUTER_MODEL_IROHA to give Iroha her own (for example anthropic/claude-sonnet-5.5; it costs more). Note reading stays on the cheap one.
-const AIROUTER_MODEL = "deepseek/deepseek-v4.1-flash";
+const AIROUTER_MODEL = "deepseek/deepseek-v4.1-flash-1214";
 // MaxonForge is tried before AIRouter when MAXONFORGE_API_KEY is set. Set MAXONFORGE_MODEL to pick another model.
 const MAXONFORGE_MODEL = "claude-fable-5-1";
 // Gemini is used next when GEMINI_API_KEY is set in Vercel. Set GEMINI_MODEL there to pick another model.

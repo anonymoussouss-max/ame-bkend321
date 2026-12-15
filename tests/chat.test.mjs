@@ -63,7 +63,7 @@ test("provider order and fallbacks: MaxonForge error, AIRouter empty, Gemini ans
   });
   assert.deepEqual(calls.map(c => c.name), ["maxonforge", "airouter", "gemini"]);
   assert.equal(calls[0].body.model, "claude-fable-5-1");
-  assert.equal(calls[1].body.model, "anthropic/claude-haiku-5.5");
+  assert.equal(calls[1].body.model, "deepseek/deepseek-v4.1-flash-1214");
   assert.equal(calls[0].headers.Authorization, "Bearer m");
   assert.equal(calls[2].headers["x-goog-api-key"], "g");
   assert.equal(calls[2].body.contents[0].role, "user");
@@ -78,17 +78,17 @@ test("paid providers get the persona without /no_think; list-shaped content keep
   });
   assert.match(sys(calls[0]), /^You are one of two companions/);
   assert.equal(calls[0].body.max_tokens, 2500);
-  assert.deepEqual(res.out, { reply: "henry!", provider: "AIRouter", model: "anthropic/claude-haiku-5.5" });
+  assert.deepEqual(res.out, { reply: "henry!", provider: "AIRouter", model: "deepseek/deepseek-v4.1-flash-1214" });
 });
 
-test("AIROUTER_MODEL_IROHA applies to Iroha only, and never to note reading", async () => {
+test("AIROUTER model is hardcoded and ignores AIROUTER_MODEL_IROHA env override", async () => {
   const env = { AIROUTER_API_KEY: "a", AIROUTER_MODEL_IROHA: "big", GROQ_VISION_MODEL: "vision" };
   const ok = { airouter: () => chatOk("ok") };
-  assert.equal((await call({ env, body: { character: "iroha", messages: msgs("q") }, routes: ok })).calls[0].body.model, "big");
-  assert.equal((await call({ env, body: { character: "kaguya", messages: msgs("q") }, routes: ok })).calls[0].body.model, "anthropic/claude-haiku-5.5");
+  assert.equal((await call({ env, body: { character: "iroha", messages: msgs("q") }, routes: ok })).calls[0].body.model, "deepseek/deepseek-v4.1-flash-1214");
+  assert.equal((await call({ env, body: { character: "kaguya", messages: msgs("q") }, routes: ok })).calls[0].body.model, "deepseek/deepseek-v4.1-flash-1214");
   const img = { media_type: "image/png", data: "aGk=" };
   const bulk = await call({ env, body: { character: "iroha", bulk: true, images: [img, img], messages: msgs("read these") }, routes: ok });
-  assert.equal(bulk.calls[0].body.model, "anthropic/claude-haiku-5.5");
+  assert.equal(bulk.calls[0].body.model, "deepseek/deepseek-v4.1-flash-1214");
   assert.match(sys(bulk.calls[0]), /^You transcribe pages/);
   const last = bulk.calls[0].body.messages.at(-1).content;
   assert.equal(last.filter(p => p.type === "image_url").length, 2);
@@ -185,7 +185,7 @@ test("proof photos get a faithful transcription brief, never a persona or the co
   const r = await call({ env, body: { character: "iroha", purpose: "proof-read", images: [img], messages: msgs("[proof transcription, not typed by me] transcribe") }, routes: ok });
   assert.match(sys(r.calls[0]), /^You transcribe photos of a student's handwritten solution working/);
   assert.match(sys(r.calls[0]), /Never correct, complete, solve, judge/);
-  assert.equal(r.calls[0].body.model, "anthropic/claude-haiku-5.5");
+  assert.equal(r.calls[0].body.model, "deepseek/deepseek-v4.1-flash-1214");
   const noImg = await call({ env, body: { character: "iroha", purpose: "proof-read", messages: msgs("q") }, routes: ok });
   assert.doesNotMatch(sys(noImg.calls[0]), /^You transcribe photos/);
 });
@@ -219,7 +219,7 @@ const GRADE = "[module assessment grading, not typed by me] Grade the learner's 
 test("ordinary Iroha chat from the desk: persona brief, default model, reply untouched, usage passed back", async () => {
   const { res, calls } = await call({ env: { AIROUTER_API_KEY: "a" }, body: { character: "iroha", context: {}, messages: msgs("hi\n\n" + IROHA_NOTE) }, routes: { airouter: () => json({ choices: [{ message: { content: "Hello. The coffee here is terrible {as usual}." } }], usage: { total_cost: 0.0001 } }) } });
   assert.match(sys(calls[0]), /YOU ARE IROHA/);
-  assert.equal(calls[0].body.model, "anthropic/claude-haiku-5.5");
+  assert.equal(calls[0].body.model, "deepseek/deepseek-v4.1-flash-1214");
   assert.equal(res.out.reply, "Hello. The coffee here is terrible {as usual}.");
   assert.deepEqual(res.out.usage, { total_cost: 0.0001 });
 });
@@ -274,7 +274,7 @@ test("2 Dec voice rules are in both briefs", () => {
 test("the Planner: its own brief, its own model, JSON only, no crisis line", async () => {
   const body = { purpose: "plan", character: "iroha", messages: msgs("Brief: a task called 'want to die of boredom' essay.\nReply with JSON only.") };
   const { res, calls } = await call({ env: { AIROUTER_API_KEY: "a", AIROUTER_MODEL_IROHA: "iroha-model", AIROUTER_MODEL_PLANNER: "planner-model" }, body, routes: { airouter: () => chatOk('Sure: {"order":["a"],"reason":"Due first."}') } });
-  assert.equal(calls[0].body.model, "planner-model");
+  assert.equal(calls[0].body.model, "deepseek/deepseek-v4.1-flash-1214");
   assert.match(sys(calls[0]), /You are the Planner/);
   assert.doesNotMatch(sys(calls[0]), /YOU ARE IROHA/);
   assert.equal(calls[0].body.temperature, 0.3);
