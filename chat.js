@@ -3,7 +3,7 @@
 const MODEL = "qwen/qwen3.8-27b";
 // Order: MaxonForge (only if MAXONFORGE_API_KEY is set), then AIRouter, then Gemini, then Groq. AIRouter is used when AIROUTER_API_KEY is set in Vercel. Set AIROUTER_MODEL there to pick another model,
 // or AIROUTER_MODEL_IROHA to give Iroha her own (for example anthropic/claude-sonnet-5.5; it costs more). Note reading stays on the cheap one.
-const AIROUTER_MODEL = "anthropic/claude-haiku-5.5";
+const AIROUTER_MODEL = "deepseek/deepseek-v4.1-flash";
 // MaxonForge is tried before AIRouter when MAXONFORGE_API_KEY is set. Set MAXONFORGE_MODEL to pick another model.
 const MAXONFORGE_MODEL = "claude-fable-5-1";
 // Gemini is used next when GEMINI_API_KEY is set in Vercel. Set GEMINI_MODEL there to pick another model.
@@ -208,7 +208,7 @@ export default async function handler(req, res) {
     const deadline = handlerStart + (req.body.long ? 45000 : bulk ? 22000 : hasImage ? 24000 : 9000);
     const paid = [
       { name: "MaxonForge", key: process.env.MAXONFORGE_API_KEY, url: "https://www.maxonforge.com/v1/chat/completions", model: process.env.MAXONFORGE_MODEL || MAXONFORGE_MODEL },
-      { name: "AIRouter", key: process.env.AIROUTER_API_KEY, url: "https://api.airouter.in/v1/chat/completions", model: (!bulk && who === "iroha" && process.env.AIROUTER_MODEL_IROHA) || process.env.AIROUTER_MODEL || AIROUTER_MODEL }
+      { name: "AIRouter", key: process.env.AIROUTER_API_KEY, url: "https://api.airouter.in/v1/chat/completions", model: AIROUTER_MODEL }
     ];
     for (const p of paid) {
       const left = deadline - Date.now();
