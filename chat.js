@@ -198,6 +198,7 @@ export default async function handler(req, res) {
     const tidy = text => cutThinking(String(text || ""))
       .replace(/<think>[\s\S]*?<\/think>/gi, "")
       .replace(/^\s*(?:\[(?:iroha|kaguya)\]|(?:iroha|kaguya)\s*:)\s*/i, "")
+      .replace(/—/g, ", ")
       .trim();
 
     // Paid services answer first, in this order, when their keys are set: MaxonForge, then AIRouter.

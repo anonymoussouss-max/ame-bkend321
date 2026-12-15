@@ -222,6 +222,7 @@ export default async function handler(req, res) {
     const tidy = text => cutThinking(String(text || ""))
       .replace(/<think>[\s\S]*?<\/think>/gi, "")
       .replace(/^\s*(?:\[(?:iroha|kaguya)\]|(?:iroha|kaguya)\s*:)\s*/i, "")
+      .replace(/—/g, ", ")
       .trim();
     // The desk's graders ask for "JSON only" and parse the reply, so a persona sentence around the object is dropped.
     // If no valid object is found, the reply goes back as it was and the desk reports it as unreadable.
